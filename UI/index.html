@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SENTINEL — UI Refresh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  /*
+   * Text tokens are tuned for WCAG AA (>= 4.5:1 for normal-size text) against
+   * every background they sit on in each theme (white/panel surfaces in light,
+   * slate surfaces in dark) while keeping the primary > secondary > muted
+   * hierarchy legible.
+   */
+  :root {
+    --app-bg: #f5f7fb;
+    --panel-bg: #edf1f6;
+    --surface: #ffffff;
+    --border: #e2e8f0;
+    --text-primary: #1e293b;
+    --text-secondary: #475569;
+    --text-muted: #5d6b7f;
+    --accent: #3b82f6;
+    --accent-soft: #dce9f8;
+    --online: #4ade80;
+    --white: #ffffff;
+    --row-hover: rgba(220, 233, 248, 0.5);
+    --send-idle: #64748b;
+  }
+
+  body.dark {
+    --app-bg: #0b1120;
+    --panel-bg: #0f172a;
+    --surface: #1e293b;
+    --border: #334155;
+    --text-primary: #f1f5f9;
+    --text-secondary: #a3b0c2;
+    --text-muted: #94a3b8;
+    --accent-soft: #27436b;
+    --row-hover: rgba(39, 67, 107, 0.5);
+    --send-idle: #475569;
+  }
+
+  body {
+    font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--app-bg);
+    color: var(--text-primary);
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .app {
+    display: flex;
+    align-items: stretch;
+    height: 100vh;
+  }
+
+  /* ============ Icon bar ============ */
+  .icon-bar {
+    width: 75px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 30px;
+    padding: 30px 0;
+  }
+
+  .icon-bar .logo {
+    width: 30px;
+    height: 37px;
+    flex-shrink: 0;
+  }
+  .icon-bar .logo svg { width: 100%; height: 100%; display: block; }
+
+  .icon-bar-nav {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+  }
+
+  .icon-btn {
+    position: relative;
+    width: 50px;
+    height: 50px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .icon-btn:hover {
+    background: var(--panel-bg);
+    color: var(--accent);
+  }
+  .icon-btn svg { width: 24px; height: 24px; }
+
+  /* Tooltip to the right of each icon-bar control, inverted from the theme. */
+  .icon-btn[data-tooltip]::after,
+  .icon-more[data-tooltip]::after,
+  .avatar[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: calc(100% + 12px);
+    top: 50%;
+    transform: translateY(-50%);
+    background: var(--text-primary);
+    color: var(--surface);
+    font-size: 12px;
+    font-weight: 500;
+    /* Don't inherit the avatar's uppercase transform. */
+    text-transform: none;
+    padding: 6px 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s ease;
+    pointer-events: none;
+    z-index: 30;
+  }
+  .icon-btn[data-tooltip]:hover::after,
+  .icon-more[data-tooltip]:hover::after,
+  .avatar[data-tooltip]:hover::after {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .icon-bar-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 15px;
+  }
+
+  /* "More" control above the profile: opens a flyout with Mode + View. */
+  .footer-menu { position: relative; }
+
+  /* Same size and touch target as the nav icon buttons above. */
+  .icon-more {
+    position: relative;
+    width: 50px;
+    height: 50px;
+    border: none;
+    background: transparent;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .icon-more:hover,
+  .footer-menu.open .icon-more {
+    background: var(--panel-bg);
+    color: var(--accent);
+  }
+  .icon-more svg { width: 24px; height: 24px; }
+
+  .footer-dropdown {
+    position: absolute;
+    left: calc(100% + 14px);
+    bottom: -4px;
+    min-width: 190px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    padding: 5px;
+    display: none;
+    z-index: 40;
+  }
+  .footer-menu.open .footer-dropdown { display: block; }
+
+  .footer-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .footer-dropdown-item:hover { background: var(--panel-bg); }
+  .footer-dropdown-item svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    color: var(--text-secondary);
+  }
+  .footer-dropdown-item:hover svg { color: var(--accent); }
+  .footer-dropdown-item .value {
+    margin-left: auto;
+    padding-left: 16px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+  .footer-dropdown-item .mode-sun { display: none; }
+  body.dark .footer-dropdown-item .mode-moon { display: none; }
+  body.dark .footer-dropdown-item .mode-sun { display: block; }
+
+  .avatar {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border-radius: 100px;
+    background: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--white);
+    /* 19px bold clears the WCAG large-text threshold (14pt/18.66px bold), so
+       white on the brand blue (3.68:1) meets the 3:1 large-text minimum. */
+    font-size: 19px;
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .avatar .status-dot {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--online);
+    border: 2.5px solid var(--surface);
+  }
+
+  /* ============ Sidebar ============ */
+  .sidebar {
+    position: relative;
+    width: 275px;
+    flex-shrink: 0;
+    background: var(--panel-bg);
+    display: flex;
+    flex-direction: column;
+    padding: 30px 0;
+    transition: width 0.2s ease;
+  }
+  .sidebar.collapsed { width: 0; }
+  .sidebar.collapsed > *:not(.sidebar-toggle) { display: none; }
+
+  /* Collapse handle pinned to the sidebar's right edge, level with the
+     accordion header. Flips direction when the bar is closed. */
+  .sidebar-toggle {
+    position: absolute;
+    right: -10px;
+    top: 40px;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 25;
+  }
+  .sidebar-toggle:hover { color: var(--accent); }
+  .sidebar-toggle svg { width: 12px; height: 12px; }
+  .sidebar-toggle .open-icon { display: none; }
+  .sidebar.collapsed .sidebar-toggle .close-icon { display: none; }
+  .sidebar.collapsed .sidebar-toggle .open-icon { display: block; }
+
+  .sidebar-row { padding: 0 15px; }
+
+  .sidebar-row-inner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .accordion-header .sidebar-row-inner,
+  .add-channels .sidebar-row-inner {
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .accordion-header svg, .add-channels svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+  }
+
+  /* Channel-area icons render at 12px. CSS stroke-width overrides the SVG attribute. */
+  .accordion-header svg,
+  .add-channels svg,
+  .channel-chip svg {
+    stroke-width: 2.5;
+  }
+
+  /* Channel rows aren't clickable unless minimized, so only minimized rows
+     get a hover treatment. Active keeps its highlight. */
+  .channel-row .sidebar-row-inner { cursor: default; }
+  .channel-row.closed .sidebar-row-inner { cursor: pointer; }
+  .channel-row.closed .sidebar-row-inner:hover { background: var(--row-hover); }
+  /* Add Channels hover: icon + text go blue, no background. */
+  .add-channels .sidebar-row-inner:hover { color: var(--accent); }
+  .channel-row.active .sidebar-row-inner { background: var(--accent-soft); }
+
+  .channel-chip {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--text-secondary);
+  }
+  .channel-chip svg { width: 12px; height: 12px; }
+
+  /* Every channel gets a color, carried by its icon chip in both the
+     channels bar and the chat window header. Glyph renders white on top. */
+  .channel-row[data-channel="tactical-feed"] .channel-chip,
+  .chat-window[data-channel="tactical-feed"] .chat-icon-chip {
+    background: var(--accent);
+    color: var(--white);
+  }
+  .channel-row[data-channel="maneuver"] .channel-chip,
+  .chat-window[data-channel="maneuver"] .chat-icon-chip {
+    background: #16a34a;
+    color: var(--white);
+  }
+  .channel-row[data-channel="channel-1"] .channel-chip,
+  .chat-window[data-channel="channel-1"] .chat-icon-chip {
+    background: #f97316;
+    color: var(--white);
+  }
+  .channel-row[data-channel="dm-rivera"] .channel-chip,
+  .chat-window[data-channel="dm-rivera"] .chat-icon-chip {
+    background: #64748b;
+    color: var(--white);
+  }
+
+  .channel-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .badge {
+    width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    background: var(--app-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  /* ============ Workspace ============ */
+  .workspace {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    padding: 20px;
+  }
+
+  .chat-window {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border-radius: 10px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.03);
+    overflow: hidden;
+  }
+  .chat-window.closed { display: none; }
+
+  /* Close/restore animation: quick scale + fade. The .closing class plays
+     the exit animation before JS flips the window to display: none. */
+  @keyframes chat-window-out {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0; transform: scale(0.92); }
+  }
+  @keyframes chat-window-in {
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .chat-window.closing { animation: chat-window-out 0.18s ease forwards; }
+  .chat-window.opening { animation: chat-window-in 0.2s ease; }
+
+  /* A closed chat stays listed in the channels bar, dimmed; clicking it
+     reopens the window. */
+  .channel-row.removed { display: none; }
+  .channel-row.closed .sidebar-row-inner { opacity: 0.55; }
+  .channel-row.closed .channel-name { color: var(--text-muted); }
+
+  .chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .chat-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  /* Same chip treatment as the sidebar channel list, inverted for the white
+     header surface: panel-toned square with the channel-type icon. */
+  .chat-icon-chip {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    background: var(--panel-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--text-secondary);
+  }
+  .chat-icon-chip svg { width: 12px; height: 12px; stroke-width: 2.5; }
+
+  .chat-title-group { display: flex; flex-direction: column; min-width: 0; }
+  .chat-title-row { display: flex; align-items: center; gap: 5px; }
+  .chat-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chat-subtitle {
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .chat-actions {
+    display: flex;
+    align-items: center;
+    /* The 24px hover blocks already carry 3px of inner padding each, so a
+       small gap keeps the glyphs visually grouped. */
+    gap: 2px;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+  }
+  /* Header action icons (menu trigger + close) sit in 24px blocks matching
+     the channel icon chip, with the same light backing on hover. */
+  .chat-actions > svg,
+  .chat-menu-trigger {
+    width: 24px;
+    height: 24px;
+    padding: 3px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .chat-actions > svg:hover,
+  .chat-menu-trigger:hover {
+    background: var(--panel-bg);
+    color: var(--accent);
+  }
+
+  /* Ellipsis dropdown menu */
+  .chat-menu { position: relative; display: flex; }
+  .chat-menu.open > .chat-menu-trigger {
+    background: var(--panel-bg);
+    color: var(--accent);
+  }
+
+  .chat-dropdown {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: -6px;
+    min-width: 170px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    padding: 5px;
+    display: none;
+    z-index: 20;
+  }
+  .chat-menu.open .chat-dropdown { display: block; }
+
+  .chat-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .chat-dropdown-item:hover { background: var(--panel-bg); }
+  .chat-dropdown-item svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    color: var(--text-secondary);
+  }
+  .chat-dropdown-item:hover svg { color: var(--accent); }
+
+  .chat-viewport {
+    flex: 1;
+    min-height: 0;
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    padding: 20px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--text-muted) transparent;
+  }
+  /* Pins short conversations to the bottom without breaking scrolling the
+     way justify-content: flex-end does in an overflowing flex container. */
+  .chat-viewport > :first-child { margin-top: auto; }
+
+  .date-separator { display: flex; justify-content: center; }
+  .date-separator span {
+    background: var(--panel-bg);
+    border-radius: 13.5px;
+    padding: 4.5px 13.5px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .message-block {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .message-block.left { align-items: flex-start; padding-right: 20px; }
+  .message-block.right { align-items: flex-end; padding-left: 20px; }
+
+  .message-meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .message-sender { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+  .message-time { font-size: 12px; font-weight: 400; color: var(--text-muted); }
+  /* Source channel tag on Tactical Feed entries. */
+  .feed-source { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+
+  .message-bubble {
+    max-width: 471px;
+    padding: 16px;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--text-primary);
+  }
+  .message-block.left .message-bubble {
+    background: var(--panel-bg);
+    border-radius: 0 10px 10px 10px;
+  }
+  .message-block.right .message-bubble {
+    background: var(--accent-soft);
+    border-radius: 10px 0 10px 10px;
+  }
+
+  /* Condensed view: no bubbles. Each entry is a meta line (timestamp first,
+     then name) with the message text on the line below. */
+  body.condensed .chat-viewport { gap: 10px; }
+  body.condensed .message-block,
+  body.condensed .message-block.left,
+  body.condensed .message-block.right {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 0;
+  }
+  body.condensed .message-meta .message-time { order: 1; }
+  body.condensed .message-meta .message-sender { order: 2; }
+  body.condensed .message-meta .feed-source { order: 3; }
+  body.condensed .message-block.left .message-bubble,
+  body.condensed .message-block.right .message-bubble {
+    background: none;
+    padding: 0;
+    border-radius: 0;
+    max-width: none;
+  }
+  /* Subtle separator between consecutive messages in the listing. */
+  body.condensed .message-block + .message-block {
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+    width: 100%;
+  }
+
+  /* ============ Bottom bar ============ */
+  .bottom-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 15px 20px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .message-input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 0 18px;
+    font-family: inherit;
+    font-size: 15px;
+    color: var(--text-primary);
+    background: transparent;
+    outline: none;
+  }
+  .message-input::placeholder { color: var(--text-muted); }
+  .message-input:focus { border-color: var(--accent); }
+
+  .send-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 100px;
+    border: none;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--send-idle);
+    color: var(--white);
+    cursor: pointer;
+  }
+  .chat-window.active .send-btn { background: var(--accent); }
+  .send-btn svg { width: 20px; height: 20px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ Icon bar ============ -->
+  <div class="icon-bar">
+    <div class="logo">
+      <svg viewBox="0 0 30 37" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0 19.6108C0.264872 19.3075 0.544061 19.0134 0.78865 18.6939C0.866202 18.5932 0.878134 18.4253 0.873361 18.2899C0.80774 16.389 0.587013 14.4789 0.700359 12.5896C0.833988 10.3692 1.89705 8.43009 3.29777 6.68896C5.11608 4.42921 7.52976 3.04117 10.3169 2.18914C11.294 1.89046 12.2617 1.542 13.1935 1.13103C13.8103 0.858983 14.3568 0.436437 14.9271 0.0856658V26.6771C14.0251 25.9721 13.1732 25.3261 12.3559 24.642C12.2545 24.5563 12.2963 24.2646 12.3309 24.077C12.5802 22.7017 12.8582 21.3311 13.0933 19.9534C13.1398 19.6814 13.0956 19.3607 12.9835 19.1095C12.8892 18.8988 12.6613 18.6511 12.4466 18.599C9.59504 17.9102 6.89263 16.8382 4.24034 15.6331C4.03154 15.5381 3.82274 15.442 3.55429 15.3193C3.55429 16.4318 3.53282 17.4679 3.57577 18.5017C3.58293 18.6719 3.83825 18.8953 4.03273 18.9856C6.13262 19.9685 8.23966 20.9375 10.3539 21.8891C10.7178 22.0534 10.8764 22.2039 10.8371 22.6485C10.5173 26.2048 10.7213 29.7565 11.0053 33.3047C11.0984 34.4705 11.2034 35.6351 11.3191 37C9.86588 36.0982 8.50095 35.3295 7.22432 34.4416C4.93234 32.8475 2.96967 30.9385 1.62383 28.4935C1.58684 28.4264 1.55224 28.3569 1.51406 28.2898C1.10602 27.5824 0.93421 26.9457 1.40788 26.1145C2.0796 24.9337 2.21681 23.5943 1.93404 22.2479C1.71212 21.1945 1.02131 20.545 0.00596558 20.1861C0.00596558 19.994 0.00596558 19.8018 0.00596558 19.6096L0 19.6108Z" fill="#3B82F6"/>
+        <path d="M18.794 36.8819C18.93 35.216 19.1292 33.6486 19.171 32.0776C19.2521 29.0064 19.2712 25.9328 19.2545 22.8603C19.2509 22.2896 19.3881 22.028 19.9215 21.7941C21.9736 20.8958 23.996 19.9338 26.041 19.0192C26.4216 18.849 26.5576 18.6418 26.5433 18.2366C26.511 17.2966 26.5325 16.3543 26.5325 15.3413C26.2951 15.4409 26.1042 15.515 25.9193 15.5995C23.2538 16.8231 20.5359 17.9125 17.6581 18.5735C17.0592 18.7113 16.9888 19.1755 17.0067 19.5934C17.0437 20.4906 17.1415 21.3901 17.2906 22.2769C17.398 22.9171 17.6522 23.5329 17.7917 24.1696C17.8299 24.3445 17.7571 24.6269 17.6259 24.7369C16.8468 25.3852 16.0343 25.9976 15.1657 26.676V0C16.5473 1.28269 18.3489 1.73418 20.0957 2.29911C24.8622 3.84112 28.0144 6.88924 29.254 11.6646C29.4533 12.4321 29.4473 13.2645 29.4318 14.0656C29.4055 15.4478 29.285 16.8289 29.2349 18.2112C29.2278 18.4195 29.3602 18.6464 29.4712 18.8421C29.6298 19.1246 29.8911 19.3665 29.9866 19.6629C30.0415 19.833 29.9198 20.1919 29.7694 20.2695C28.1802 21.0914 27.8628 22.4725 28.0979 24.0087C28.2351 24.9048 28.6443 25.7591 28.8985 26.6412C28.9748 26.9087 29.0369 27.2444 28.939 27.4852C28.0645 29.6442 26.5659 31.3726 24.824 32.9146C23.0331 34.5018 21.0167 35.7717 18.794 36.8831V36.8819Z" fill="#3B82F6"/>
+      </svg>
+    </div>
+
+    <div class="icon-bar-nav">
+      <div class="icon-btn" data-tooltip="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      </div>
+      <div class="icon-btn" data-tooltip="Keywords">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
+      </div>
+      <div class="icon-btn" data-tooltip="Search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      </div>
+      <div class="icon-btn" data-tooltip="Autogrid">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+      </div>
+    </div>
+
+    <div class="icon-bar-footer">
+      <div class="footer-menu">
+        <button class="icon-more" type="button" data-tooltip="More">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+        </button>
+        <div class="footer-dropdown">
+          <div class="footer-dropdown-item mode-item">
+            <svg class="mode-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <svg class="mode-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            <span>Mode</span>
+            <span class="value">Light</span>
+          </div>
+          <div class="footer-dropdown-item view-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
+            <span>View</span>
+            <span class="value">Bubble</span>
+          </div>
+        </div>
+      </div>
+      <div class="avatar" data-tooltip="Profiles">
+        J
+        <span class="status-dot"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Sidebar ============ -->
+  <div class="sidebar">
+    <button class="sidebar-toggle" type="button" title="Toggle channels bar">
+      <svg class="close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+      <svg class="open-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+    <div class="sidebar-row accordion-header">
+      <div class="sidebar-row-inner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+        <span>3rd Battalion TOC</span>
+      </div>
+    </div>
+
+    <div class="sidebar-row channel-row" data-channel="tactical-feed">
+      <div class="sidebar-row-inner">
+        <div class="channel-chip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+        </div>
+        <span class="channel-name">Tactical Feed</span>
+        <span class="badge">2</span>
+      </div>
+    </div>
+
+    <div class="sidebar-row channel-row" data-channel="maneuver">
+      <div class="sidebar-row-inner">
+        <div class="channel-chip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>
+        </div>
+        <span class="channel-name">5th_MAR_REGT_Maneuver</span>
+        <span class="badge">4</span>
+      </div>
+    </div>
+
+    <div class="sidebar-row channel-row" data-channel="channel-1">
+      <div class="sidebar-row-inner">
+        <div class="channel-chip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>
+        </div>
+        <span class="channel-name">SENTINEL-Chat-Channel-1</span>
+        <span class="badge">2</span>
+      </div>
+    </div>
+
+    <div class="sidebar-row channel-row" data-channel="dm-rivera">
+      <div class="sidebar-row-inner">
+        <div class="channel-chip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </div>
+        <span class="channel-name">MAJ.RIVERA</span>
+        <span class="badge">1</span>
+      </div>
+    </div>
+
+    <div class="sidebar-row add-channels">
+      <div class="sidebar-row-inner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+        <span>Add Channels</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Workspace ============ -->
+  <div class="workspace">
+
+    <!-- Chat window: 5th_MAR_REGT_Maneuver -->
+    <div class="chat-window" data-channel="maneuver">
+      <div class="chat-header">
+        <div class="chat-header-left">
+          <div class="chat-icon-chip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>
+          </div>
+          <div class="chat-title-group">
+            <div class="chat-title-row">
+              <span class="chat-title">5th_MAR_REGT_Maneuver</span>
+              <span class="badge">4</span>
+            </div>
+            <span class="chat-subtitle">MANEUVER — Current mission coordination. FOUO.</span>
+          </div>
+        </div>
+        <div class="chat-actions">
+          <div class="chat-menu">
+            <svg class="chat-menu-trigger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+            <div class="chat-dropdown">
+              <div class="chat-dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span>Users</span>
+              </div>
+              <div class="chat-dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                <span>History</span>
+              </div>
+              <div class="chat-dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></svg>
+                <span>Expand</span>
+              </div>
+              <div class="chat-dropdown-item close-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                <span>Close</span>
+              </div>
+            </div>
+          </div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg>
+        </div>
+      </div>
+
+      <div class="chat-viewport">
+        <div class="date-separator"><span>Today, Jun 20</span></div>
+
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">CPT.DAWSON</span>
+            <span class="message-time">04:32 pm</span>
+          </div>
+          <div class="message-bubble">Route clearance complete on MSR GOLD. Engineers report no obstructions.</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">SFC.HOLT</span>
+            <span class="message-time">04:35 pm</span>
+          </div>
+          <div class="message-bubble">Vehicle checks complete. All victors up, fuel at 95%.</div>
+        </div>
+        <div class="message-block right">
+          <div class="message-meta">
+            <span class="message-time">04:38 pm</span>
+            <span class="message-sender">You</span>
+          </div>
+          <div class="message-bubble">Good copy. Run a comms check with the lead victor before we stage.</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">LT.OKAFOR</span>
+            <span class="message-time">04:40 pm</span>
+          </div>
+          <div class="message-bubble">Comms check complete, all stations loud and clear.</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">MSG.BRENNAN</span>
+            <span class="message-time">04:43 pm</span>
+          </div>
+          <div class="message-bubble">Manifest updated — 14 pax, 4 victors, departing in order.</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">SFC.HOLT</span>
+            <span class="message-time">04:46 pm</span>
+          </div>
+          <div class="message-bubble">Staging area secure. Ready when you are.</div>
+        </div>
+
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">LT.OKAFOR</span>
+            <span class="message-time">04:48 pm</span>
+          </div>
+          <div class="message-bubble">Convoy is staged and ready to depart on your word.</div>
+        </div>
+
+        <div class="message-block right">
+          <div class="message-meta">
+            <span class="message-time">04:51 pm</span>
+            <span class="message-sender">You</span>
+          </div>
+          <div class="message-bubble">Hold departure until weather clears the ridge line. Tactical Feed shows winds gusting 25 up there.</div>
+        </div>
+
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">MSG.BRENNAN</span>
+            <span class="message-time">04:53 pm</span>
+          </div>
+          <div class="message-bubble">Roger, holding at the staging area. ETA on clearance?</div>
+        </div>
+
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">CPT.DAWSON</span>
+            <span class="message-time">04:54 pm</span>
+          </div>
+          <div class="message-bubble">Forecast duty says 20 mikes. Stand by — I'll pass the word the second we're green.</div>
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <input class="message-input" type="text" placeholder="Write your message...">
+        <button class="send-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Chat window: SENTINEL-Chat-Channel-1 (active) -->
+    <div class="chat-window" data-channel="channel-1">
+      <div class="chat-header">
+        <div class="chat-header-left">
+          <div class="chat-icon-chip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>
+          </div>
+          <div class="chat-title-group">
+            <div class="chat-title-row">
+              <span class="chat-title">SENTINEL-Chat-Channel-1</span>
+              <span class="badge">2</span>
+            </div>
+            <span class="chat-subtitle">GENERAL — Non-operational chatter.</span>
+          </div>
+        </div>
+        <div class="chat-actions">
+          <div class="chat-menu">
+            <svg class="chat-menu-trigger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+            <div class="chat-dropdown">
+              <div class="chat-dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span>Users</span>
+              </div>
+              <div class="chat-dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                <span>History</span>
+              </div>
+              <div class="chat-dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></svg>
+                <span>Expand</span>
+              </div>
+              <div class="chat-dropdown-item close-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                <span>Close</span>
+              </div>
+            </div>
+          </div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg>
+        </div>
+      </div>
+
+      <div class="chat-viewport">
+        <div class="date-separator"><span>Today, Jun 20</span></div>
+
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">SSG.NAKAMURA</span>
+            <span class="message-time">04:55 pm</span>
+          </div>
+          <div class="message-bubble">Anyone else's badge reader acting up at the north entrance?</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">SPC.ELLIS</span>
+            <span class="message-time">04:57 pm</span>
+          </div>
+          <div class="message-bubble">Yeah, been like that since this morning. Facilities knows.</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">PFC.MORENO</span>
+            <span class="message-time">05:01 pm</span>
+          </div>
+          <div class="message-bubble">Heads up — MWR movie night moved to Thursday.</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">CPT.DAWSON</span>
+            <span class="message-time">05:04 pm</span>
+          </div>
+          <div class="message-bubble">Good, I'll actually make it this week.</div>
+        </div>
+        <div class="message-block right">
+          <div class="message-meta">
+            <span class="message-time">05:08 pm</span>
+            <span class="message-sender">You</span>
+          </div>
+          <div class="message-bubble">Same. What are they showing?</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">PFC.MORENO</span>
+            <span class="message-time">05:10 pm</span>
+          </div>
+          <div class="message-bubble">Double feature. Get there early if you want the good seats.</div>
+        </div>
+
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">SPC.ELLIS</span>
+            <span class="message-time">05:12 pm</span>
+          </div>
+          <div class="message-bubble">Chow hall is running the good coffee today. Get it while it lasts. ☕</div>
+        </div>
+
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">PFC.MORENO</span>
+            <span class="message-time">05:14 pm</span>
+          </div>
+          <div class="message-bubble">On my way now. Anyone need anything while I'm up there?</div>
+        </div>
+
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">CPT.DAWSON</span>
+            <span class="message-time">05:15 pm</span>
+          </div>
+          <div class="message-bubble">Two black, thanks Moreno.</div>
+        </div>
+
+        <div class="message-block right">
+          <div class="message-meta">
+            <span class="message-time">05:20 pm</span>
+            <span class="message-sender">You</span>
+          </div>
+          <div class="message-bubble">Save me a cup — briefing wraps at 1730 and I'll need it.</div>
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <input class="message-input" type="text" placeholder="Write your message...">
+        <button class="send-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Chat window: Tactical Feed (read-only combined feed) -->
+    <div class="chat-window" data-channel="tactical-feed">
+      <div class="chat-header">
+        <div class="chat-header-left">
+          <div class="chat-icon-chip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+          </div>
+          <div class="chat-title-group">
+            <div class="chat-title-row">
+              <span class="chat-title">Tactical Feed</span>
+              <span class="badge">2</span>
+            </div>
+            <span class="chat-subtitle">COMBINED — Live feed from all of your open channels.</span>
+          </div>
+        </div>
+        <div class="chat-actions">
+          <div class="chat-menu">
+            <svg class="chat-menu-trigger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+            <div class="chat-dropdown">
+              <div class="chat-dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span>Users</span>
+              </div>
+              <div class="chat-dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                <span>History</span>
+              </div>
+              <div class="chat-dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></svg>
+                <span>Expand</span>
+              </div>
+              <div class="chat-dropdown-item close-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                <span>Close</span>
+              </div>
+            </div>
+          </div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg>
+        </div>
+      </div>
+
+      <div class="chat-viewport">
+        <div class="date-separator"><span>Today, Jun 20</span></div>
+
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">LT.OKAFOR</span>
+            <span class="feed-source">#5th_MAR_REGT_Maneuver</span>
+            <span class="message-time">04:48 pm</span>
+          </div>
+          <div class="message-bubble">Convoy is staged and ready to depart on your word.</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">MSG.BRENNAN</span>
+            <span class="feed-source">#5th_MAR_REGT_Maneuver</span>
+            <span class="message-time">04:53 pm</span>
+          </div>
+          <div class="message-bubble">Roger, holding at the staging area. ETA on clearance?</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">CPT.DAWSON</span>
+            <span class="feed-source">#5th_MAR_REGT_Maneuver</span>
+            <span class="message-time">04:54 pm</span>
+          </div>
+          <div class="message-bubble">Forecast duty says 20 mikes. Stand by — I'll pass the word the second we're green.</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">SPC.ELLIS</span>
+            <span class="feed-source">#SENTINEL-Chat-Channel-1</span>
+            <span class="message-time">05:12 pm</span>
+          </div>
+          <div class="message-bubble">Chow hall is running the good coffee today. Get it while it lasts. ☕</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">PFC.MORENO</span>
+            <span class="feed-source">#SENTINEL-Chat-Channel-1</span>
+            <span class="message-time">05:14 pm</span>
+          </div>
+          <div class="message-bubble">On my way now. Anyone need anything while I'm up there?</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">CPT.DAWSON</span>
+            <span class="feed-source">#SENTINEL-Chat-Channel-1</span>
+            <span class="message-time">05:15 pm</span>
+          </div>
+          <div class="message-bubble">Two black, thanks Moreno.</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">MAJ.RIVERA</span>
+            <span class="feed-source">Direct message</span>
+            <span class="message-time">05:28 pm</span>
+          </div>
+          <div class="message-bubble">Do you have the updated overlay for tonight's brief?</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">MAJ.RIVERA</span>
+            <span class="feed-source">Direct message</span>
+            <span class="message-time">05:33 pm</span>
+          </div>
+          <div class="message-bubble">Copy. Flag anything that affects the OPS timeline.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat window: MAJ.RIVERA (direct message) -->
+    <div class="chat-window" data-channel="dm-rivera">
+      <div class="chat-header">
+        <div class="chat-header-left">
+          <div class="chat-icon-chip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <div class="chat-title-group">
+            <div class="chat-title-row">
+              <span class="chat-title">MAJ.RIVERA</span>
+              <span class="badge">1</span>
+            </div>
+            <span class="chat-subtitle">Direct message</span>
+          </div>
+        </div>
+        <div class="chat-actions">
+          <div class="chat-menu">
+            <svg class="chat-menu-trigger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+            <div class="chat-dropdown">
+              <div class="chat-dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span>Users</span>
+              </div>
+              <div class="chat-dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                <span>History</span>
+              </div>
+              <div class="chat-dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></svg>
+                <span>Expand</span>
+              </div>
+              <div class="chat-dropdown-item close-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                <span>Close</span>
+              </div>
+            </div>
+          </div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg>
+        </div>
+      </div>
+
+      <div class="chat-viewport">
+        <div class="date-separator"><span>Today, Jun 20</span></div>
+
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">MAJ.RIVERA</span>
+            <span class="message-time">05:05 pm</span>
+          </div>
+          <div class="message-bubble">Staff sync moved to 1815, conference room B.</div>
+        </div>
+        <div class="message-block right">
+          <div class="message-meta">
+            <span class="message-time">05:07 pm</span>
+            <span class="message-sender">You</span>
+          </div>
+          <div class="message-bubble">Copy, I'll be there.</div>
+        </div>
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">MAJ.RIVERA</span>
+            <span class="message-time">05:12 pm</span>
+          </div>
+          <div class="message-bubble">Bring the sector overlay printouts if you have them.</div>
+        </div>
+        <div class="message-block right">
+          <div class="message-meta">
+            <span class="message-time">05:15 pm</span>
+            <span class="message-sender">You</span>
+          </div>
+          <div class="message-bubble">Will do. Printing now.</div>
+        </div>
+
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">MAJ.RIVERA</span>
+            <span class="message-time">05:28 pm</span>
+          </div>
+          <div class="message-bubble">Do you have the updated overlay for tonight's brief?</div>
+        </div>
+
+        <div class="message-block right">
+          <div class="message-meta">
+            <span class="message-time">05:32 pm</span>
+            <span class="message-sender">You</span>
+          </div>
+          <div class="message-bubble">Pushing it to the shared drive now. Give me five.</div>
+        </div>
+
+        <div class="message-block left">
+          <div class="message-meta">
+            <span class="message-sender">MAJ.RIVERA</span>
+            <span class="message-time">05:33 pm</span>
+          </div>
+          <div class="message-bubble">Copy. Flag anything that affects the OPS timeline.</div>
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <input class="message-input" type="text" placeholder="Write your message...">
+        <button class="send-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // Active chat = the last chat you interacted with. It drives the sidebar
+  // highlight and the blue send button on the matching window.
+  function setActiveChat(channelId) {
+    document.querySelectorAll('.chat-window').forEach((w) => {
+      w.classList.toggle('active', w.dataset.channel === channelId);
+    });
+    document.querySelectorAll('.channel-row').forEach((r) => {
+      r.classList.toggle('active', r.dataset.channel === channelId);
+    });
+  }
+
+  // A chat becomes active only when the user clicks into its message field.
+  document.querySelectorAll('.chat-window .message-input').forEach((input) => {
+    input.addEventListener('focus', () => {
+      setActiveChat(input.closest('.chat-window').dataset.channel);
+    });
+  });
+
+  // Clicking away from any message field clears the active channel entirely.
+  // (Clicks inside a bottom bar — the field itself or its send button — keep it.)
+  document.addEventListener('mousedown', (e) => {
+    if (!e.target.closest('.bottom-bar')) setActiveChat(null);
+  });
+
+  // Collapse/expand the channels bar.
+  const sidebar = document.querySelector('.sidebar');
+  document.querySelector('.sidebar-toggle').addEventListener('click', () => {
+    sidebar.classList.toggle('collapsed');
+  });
+
+  // Chats open scrolled to the latest message.
+  document.querySelectorAll('.chat-viewport').forEach((v) => {
+    v.scrollTop = v.scrollHeight;
+  });
+
+  // Close (minimize) a chat from its X button: the window hides and its
+  // channel row dims. Clicking the dimmed row brings the window back.
+  document.querySelectorAll('.chat-window').forEach((w) => {
+    const closeBtn = w.querySelector('.chat-actions > svg');
+    closeBtn.addEventListener('click', () => {
+      if (w.classList.contains('closing')) return;
+      const row = document.querySelector('.channel-row[data-channel="' + w.dataset.channel + '"]');
+      if (row) row.classList.add('closed');
+      if (w.classList.contains('active')) setActiveChat(null);
+      w.classList.add('closing');
+      w.addEventListener('animationend', () => {
+        w.classList.remove('closing');
+        w.classList.add('closed');
+      }, { once: true });
+    });
+  });
+  // "Close" in the ellipsis menu fully closes the chat: the window animates
+  // out and the channel leaves the channels bar (unsubscribe would be the
+  // real-world equivalent, done from settings).
+  document.querySelectorAll('.chat-window').forEach((w) => {
+    const closeItem = w.querySelector('.chat-dropdown-item.close-item');
+    if (!closeItem) return;
+    closeItem.addEventListener('click', () => {
+      const row = document.querySelector('.channel-row[data-channel="' + w.dataset.channel + '"]');
+      if (w.classList.contains('active')) setActiveChat(null);
+      w.classList.add('closing');
+      w.addEventListener('animationend', () => {
+        w.classList.remove('closing');
+        w.classList.add('closed');
+        if (row) row.classList.add('removed');
+      }, { once: true });
+    });
+  });
+
+  document.querySelectorAll('.channel-row').forEach((r) => {
+    r.addEventListener('click', () => {
+      if (!r.classList.contains('closed')) return;
+      r.classList.remove('closed');
+      const w = document.querySelector('.chat-window[data-channel="' + r.dataset.channel + '"]');
+      if (w) {
+        w.classList.remove('closed');
+        w.classList.add('opening');
+        w.addEventListener('animationend', () => w.classList.remove('opening'), { once: true });
+        const v = w.querySelector('.chat-viewport');
+        v.scrollTop = v.scrollHeight;
+      }
+    });
+  });
+
+  // Footer "More" menu: Mode (light/dark) and View (chat/condensed).
+  // Item clicks keep the menu open so the value change is visible.
+  const footerMenu = document.querySelector('.footer-menu');
+  footerMenu.querySelector('.icon-more').addEventListener('click', (e) => {
+    e.stopPropagation();
+    footerMenu.classList.toggle('open');
+  });
+  footerMenu.querySelector('.footer-dropdown').addEventListener('click', (e) => e.stopPropagation());
+  const modeItem = footerMenu.querySelector('.mode-item');
+  modeItem.addEventListener('click', () => {
+    const dark = document.body.classList.toggle('dark');
+    modeItem.querySelector('.value').textContent = dark ? 'Dark' : 'Light';
+  });
+  const viewItem = footerMenu.querySelector('.view-item');
+  viewItem.addEventListener('click', () => {
+    const condensed = document.body.classList.toggle('condensed');
+    viewItem.querySelector('.value').textContent = condensed ? 'Condensed' : 'Bubble';
+    document.querySelectorAll('.chat-viewport').forEach((v) => { v.scrollTop = v.scrollHeight; });
+  });
+
+  // Ellipsis dropdown in each chat header. Only one menu open at a time;
+  // clicking anywhere else (or picking an item) closes it.
+  const closeAllMenus = () => {
+    document.querySelectorAll('.chat-menu.open, .footer-menu.open').forEach((m) => m.classList.remove('open'));
+  };
+  document.querySelectorAll('.chat-menu').forEach((menu) => {
+    menu.querySelector('.chat-menu-trigger').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const wasOpen = menu.classList.contains('open');
+      closeAllMenus();
+      if (!wasOpen) menu.classList.add('open');
+    });
+    menu.querySelectorAll('.chat-dropdown-item').forEach((item) => {
+      item.addEventListener('click', () => closeAllMenus());
+    });
+  });
+  document.addEventListener('click', closeAllMenus);
+</script>
+</body>
+</html>
