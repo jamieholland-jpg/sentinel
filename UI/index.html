@@ -30,6 +30,16 @@
     --white: #ffffff;
     --row-hover: rgba(220, 233, 248, 0.5);
     --send-idle: #64748b;
+    /* Ask AI layer: violet keeps the private assistant surface visually
+       distinct from the channel blue. */
+    --ai-accent: #6d28d9;
+    --ai-surface: #f8f6ff;
+    --ai-soft: #ede9fe;
+    --ai-border: #ddd6fe;
+    /* Purple-to-blue gradients tie the AI layer back to the brand accent. */
+    --ai-grad: linear-gradient(135deg, #7c3aed 0%, #3b82f6 100%);
+    --ai-grad-soft: linear-gradient(135deg, #ede9fe 0%, #dce9f8 100%);
+    --ai-surface-grad: linear-gradient(180deg, #f8f6ff 0%, #f2f7ff 100%);
   }
 
   body.dark {
@@ -43,6 +53,13 @@
     --accent-soft: #27436b;
     --row-hover: rgba(39, 67, 107, 0.5);
     --send-idle: #475569;
+    --ai-accent: #a78bfa;
+    --ai-surface: #151329;
+    --ai-soft: #2b2650;
+    --ai-border: #3b3470;
+    --ai-grad: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 100%);
+    --ai-grad-soft: linear-gradient(135deg, #2b2650 0%, #1d3a5f 100%);
+    --ai-surface-grad: linear-gradient(180deg, #151329 0%, #10203b 100%);
   }
 
   body {
@@ -218,13 +235,13 @@
     width: 40px;
     height: 40px;
     border-radius: 100px;
-    background: var(--accent);
+    /* Same token as the More icon's hover, so it tracks both themes. */
+    background: var(--panel-bg);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--white);
-    /* 19px bold clears the WCAG large-text threshold (14pt/18.66px bold), so
-       white on the brand blue (3.68:1) meets the 3:1 large-text minimum. */
+    /* Letter matches the icon color above it in the rail. */
+    color: var(--text-secondary);
     font-size: 19px;
     font-weight: 700;
     text-transform: uppercase;
@@ -332,6 +349,9 @@
   }
   .channel-chip svg { width: 12px; height: 12px; }
 
+  /* Mobile-only tap affordance on channel rows. */
+  .row-chevron { display: none; }
+
   /* Every channel gets a color, carried by its icon chip in both the
      channels bar and the chat window header. Glyph renders white on top. */
   .channel-row[data-channel="tactical-feed"] .channel-chip,
@@ -438,6 +458,19 @@
     gap: 10px;
     min-width: 0;
   }
+
+  /* Mobile-only back control in chat headers. */
+  .mobile-back {
+    display: none;
+    width: 24px;
+    height: 24px;
+    padding: 3px;
+    border-radius: 5px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .mobile-back:active { background: var(--panel-bg); color: var(--accent); }
 
   /* Same chip treatment as the sidebar channel list, inverted for the white
      header surface: panel-toned square with the channel-type icon. */
@@ -670,9 +703,273 @@
   }
   .chat-window.active .send-btn { background: var(--accent); }
   .send-btn svg { width: 20px; height: 20px; }
+
+  /* ============ Ask AI flip view ============
+     A per-channel private assistant. The bot toggle flips the window
+     between the channel chat and a violet-tinted AI surface; nothing in it
+     is posted to the channel, and the banner says so. The Tactical Feed
+     deliberately has no AI entry point. */
+  .ai-toggle {
+    width: 24px;
+    height: 24px;
+    padding: 3px;
+    border-radius: 5px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .ai-toggle svg { width: 18px; height: 18px; display: block; }
+  .ai-toggle:hover {
+    background: var(--panel-bg);
+    color: var(--ai-accent);
+  }
+  .chat-window.ai-mode .ai-toggle {
+    background: var(--ai-grad);
+    color: var(--white);
+  }
+
+  /* Flip: hide the channel chat, show the AI surface. */
+  .ai-panel { display: none; }
+  .chat-window.ai-mode > .chat-viewport,
+  .chat-window.ai-mode > .bottom-bar { display: none; }
+  .chat-window.ai-mode .ai-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    background: var(--ai-surface-grad);
+  }
+
+  .ai-privacy {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: var(--ai-grad-soft);
+    border-bottom: 1px solid var(--ai-border);
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--ai-accent);
+    flex-shrink: 0;
+  }
+  .ai-privacy svg { width: 14px; height: 14px; flex-shrink: 0; }
+  .ai-privacy strong { font-weight: 600; }
+
+  .ai-thread {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    padding: 20px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--text-muted) transparent;
+  }
+  .ai-thread > :first-child { margin-top: auto; }
+
+  .ai-block { display: flex; flex-direction: column; gap: 5px; }
+  .ai-block.prompt { align-items: flex-end; padding-left: 20px; }
+  .ai-block.response { align-items: flex-start; padding-right: 20px; }
+  .ai-name {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ai-accent);
+  }
+  .ai-name svg { width: 14px; height: 14px; }
+  .ai-bubble {
+    max-width: 471px;
+    padding: 16px;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--text-primary);
+  }
+  .ai-block.prompt .ai-bubble {
+    background: var(--ai-grad-soft);
+    border-radius: 10px 0 10px 10px;
+  }
+  .ai-block.response .ai-bubble {
+    background: var(--surface);
+    border: 1px solid var(--ai-border);
+    border-radius: 0 10px 10px 10px;
+  }
+
+  /* Empty state with static suggested prompts. */
+  .ai-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 20px;
+    text-align: center;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  /* Auto margins center the content when it fits and keep the top reachable
+     when the window is short enough to scroll. */
+  .ai-empty > :first-child { margin-top: auto; }
+  .ai-empty > :last-child { margin-bottom: auto; }
+  .ai-empty-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--ai-grad);
+    color: var(--white);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ai-empty-icon svg { width: 22px; height: 22px; }
+  .ai-empty-title { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+  .ai-empty-text { font-size: 13px; color: var(--text-secondary); max-width: 300px; }
+  .ai-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 6px;
+  }
+  .ai-chip {
+    padding: 7px 12px;
+    border-radius: 100px;
+    border: 1px solid var(--ai-border);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .ai-chip:hover {
+    background: var(--ai-soft);
+    color: var(--ai-accent);
+    border-color: var(--ai-accent);
+  }
+
+  /* AI input: same bar, violet send, no top border doubling on the tinted
+     surface. */
+  .ai-panel .bottom-bar {
+    border-top: 1px solid var(--ai-border);
+    /* Same soft gradient as the privacy banner, bookending the AI surface. */
+    background: var(--ai-grad-soft);
+  }
+  .chat-window .ai-panel .message-input:focus { border-color: var(--ai-accent); }
+  /* Same idle-until-focused paradigm as the channel send button: gray until
+     the user clicks into the AI field, then the gradient. */
+  .chat-window .ai-panel .send-btn { background: var(--send-idle); }
+  .chat-window.active .ai-panel .send-btn { background: var(--ai-grad); }
+
+  /* ============ Mobile (<= 768px) ============
+     Single-column app: channels list is the home screen, a tapped channel
+     opens full screen, and the icon rail becomes a bottom nav. */
+  @media (max-width: 768px) {
+    body { height: 100dvh; }
+    .app { flex-direction: column; height: 100dvh; }
+
+    /* Icon rail -> bottom nav */
+    .icon-bar {
+      order: 3;
+      flex-direction: row;
+      width: 100%;
+      height: 64px;
+      padding: 0 16px;
+      gap: 12px;
+      border-right: none;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .icon-bar .logo { display: none; }
+    .icon-btn[data-tooltip="Autogrid"] { display: none; }
+    /* Settings / Keywords / Search grouped on the left as the action cluster;
+       the More menu and profile sit on the right. */
+    .icon-bar-nav {
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: 4px;
+      flex: 1;
+    }
+    .icon-btn { width: 44px; height: 44px; }
+    .icon-bar-footer { flex-direction: row; align-items: center; gap: 12px; }
+    .avatar {
+      width: 32px;
+      height: 32px;
+      font-size: 14px;
+    }
+    .avatar .status-dot {
+      width: 12px;
+      height: 12px;
+      border-width: 2px;
+    }
+    .footer-menu .icon-more { width: 44px; height: 44px; }
+
+    /* Hover tooltips don't exist on touch. */
+    .icon-btn[data-tooltip]::after,
+    .icon-more[data-tooltip]::after,
+    .avatar[data-tooltip]::after { display: none; }
+
+    /* More menu opens upward from the bottom nav. */
+    .footer-dropdown {
+      left: auto;
+      right: 0;
+      bottom: calc(100% + 12px);
+    }
+
+    /* Channels list is the home screen. */
+    .sidebar {
+      order: 1;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 20px 0;
+    }
+    .sidebar-toggle { display: none; }
+    .channel-row { margin-bottom: 10px; }
+    .channel-row .sidebar-row-inner {
+      cursor: pointer;
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .row-chevron {
+      display: block;
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      color: var(--text-muted);
+    }
+
+    /* Workspace hidden until a chat is opened, then one window fills it. */
+    .workspace { display: none; }
+    body.mobile-chat-open .sidebar { display: none; }
+    body.mobile-chat-open .workspace {
+      display: grid;
+      order: 1;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      gap: 0;
+      padding: 10px;
+      flex: 1;
+      min-height: 0;
+    }
+    body.mobile-chat-open .chat-window { display: none; }
+    body.mobile-chat-open .chat-window.mobile-active { display: flex; }
+    body.mobile-chat-open .chat-window.mobile-active.closed { display: none; }
+
+    .mobile-back { display: block; }
+    /* Single-chat navigation: no minimize control, and the menu drops
+       Expand and Close. */
+    .chat-actions > svg { display: none; }
+    .chat-dropdown-item.expand-item,
+    .chat-dropdown-item.close-item { display: none; }
+    .message-bubble, .ai-bubble { max-width: 85%; }
+    /* 16px stops iOS Safari from zooming the page on focus. */
+    .message-input { font-size: 16px; }
+  }
 </style>
 </head>
-<body>
+<body class="dark">
 <div class="app">
 
   <!-- ============ Icon bar ============ -->
@@ -709,7 +1006,7 @@
             <svg class="mode-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
             <svg class="mode-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
             <span>Mode</span>
-            <span class="value">Light</span>
+            <span class="value">Dark</span>
           </div>
           <div class="footer-dropdown-item view-item">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
@@ -745,6 +1042,7 @@
         </div>
         <span class="channel-name">Tactical Feed</span>
         <span class="badge">2</span>
+        <svg class="row-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
       </div>
     </div>
 
@@ -755,6 +1053,7 @@
         </div>
         <span class="channel-name">5th_MAR_REGT_Maneuver</span>
         <span class="badge">4</span>
+        <svg class="row-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
       </div>
     </div>
 
@@ -765,6 +1064,7 @@
         </div>
         <span class="channel-name">SENTINEL-Chat-Channel-1</span>
         <span class="badge">2</span>
+        <svg class="row-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
       </div>
     </div>
 
@@ -775,6 +1075,7 @@
         </div>
         <span class="channel-name">MAJ.RIVERA</span>
         <span class="badge">1</span>
+        <svg class="row-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
       </div>
     </div>
 
@@ -793,6 +1094,7 @@
     <div class="chat-window" data-channel="maneuver">
       <div class="chat-header">
         <div class="chat-header-left">
+          <svg class="mobile-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           <div class="chat-icon-chip">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>
           </div>
@@ -805,6 +1107,9 @@
           </div>
         </div>
         <div class="chat-actions">
+          <div class="ai-toggle" title="Ask AI">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+          </div>
           <div class="chat-menu">
             <svg class="chat-menu-trigger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
             <div class="chat-dropdown">
@@ -816,7 +1121,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
                 <span>History</span>
               </div>
-              <div class="chat-dropdown-item">
+              <div class="chat-dropdown-item expand-item">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></svg>
                 <span>Expand</span>
               </div>
@@ -909,6 +1214,33 @@
         </div>
       </div>
 
+
+      <div class="ai-panel">
+        <div class="ai-privacy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span><strong>Private to you.</strong> Answers are only visible to you and are never posted to this channel.</span>
+        </div>
+        <div class="ai-thread">
+          <div class="ai-block prompt">
+            <div class="message-meta">
+              <span class="message-time">05:02 pm</span>
+              <span class="message-sender">You</span>
+            </div>
+            <div class="ai-bubble">Summarize the last hour and flag anything waiting on my decision.</div>
+          </div>
+          <div class="ai-block response">
+            <div class="ai-name"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg><span>SENTINEL AI</span></div>
+            <div class="ai-bubble">The convoy is staged and holding. Route clearance is complete on MSR GOLD, all vehicles passed checks with fuel at 95%, comms are loud and clear, and the manifest is set at 14 pax across 4 victors. One item is waiting on you: departure is holding for ridge-line winds, and CPT.DAWSON expects weather clearance in roughly 20 minutes.</div>
+          </div>
+        </div>
+        <div class="bottom-bar">
+          <input class="message-input" type="text" placeholder="Ask about this conversation...">
+          <button class="send-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>
+          </button>
+        </div>
+      </div>
+
       <div class="bottom-bar">
         <input class="message-input" type="text" placeholder="Write your message...">
         <button class="send-btn" type="button">
@@ -921,6 +1253,7 @@
     <div class="chat-window" data-channel="channel-1">
       <div class="chat-header">
         <div class="chat-header-left">
+          <svg class="mobile-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           <div class="chat-icon-chip">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>
           </div>
@@ -933,6 +1266,9 @@
           </div>
         </div>
         <div class="chat-actions">
+          <div class="ai-toggle" title="Ask AI">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+          </div>
           <div class="chat-menu">
             <svg class="chat-menu-trigger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
             <div class="chat-dropdown">
@@ -944,7 +1280,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
                 <span>History</span>
               </div>
-              <div class="chat-dropdown-item">
+              <div class="chat-dropdown-item expand-item">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></svg>
                 <span>Expand</span>
               </div>
@@ -1037,6 +1373,30 @@
         </div>
       </div>
 
+
+      <div class="ai-panel">
+        <div class="ai-privacy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span><strong>Private to you.</strong> Answers are only visible to you and are never posted to this channel.</span>
+        </div>
+        <div class="ai-empty">
+          <div class="ai-empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></div>
+          <div class="ai-empty-title">Ask AI about this channel</div>
+          <div class="ai-empty-text">Get summaries, catch up on what you missed, or pull out action items from this conversation.</div>
+          <div class="ai-chips">
+            <div class="ai-chip">Summarize today's activity</div>
+            <div class="ai-chip">What did I miss?</div>
+            <div class="ai-chip">List open action items</div>
+          </div>
+        </div>
+        <div class="bottom-bar">
+          <input class="message-input" type="text" placeholder="Ask about this conversation...">
+          <button class="send-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>
+          </button>
+        </div>
+      </div>
+
       <div class="bottom-bar">
         <input class="message-input" type="text" placeholder="Write your message...">
         <button class="send-btn" type="button">
@@ -1049,6 +1409,7 @@
     <div class="chat-window" data-channel="tactical-feed">
       <div class="chat-header">
         <div class="chat-header-left">
+          <svg class="mobile-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           <div class="chat-icon-chip">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
           </div>
@@ -1072,7 +1433,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
                 <span>History</span>
               </div>
-              <div class="chat-dropdown-item">
+              <div class="chat-dropdown-item expand-item">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></svg>
                 <span>Expand</span>
               </div>
@@ -1160,6 +1521,7 @@
     <div class="chat-window" data-channel="dm-rivera">
       <div class="chat-header">
         <div class="chat-header-left">
+          <svg class="mobile-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           <div class="chat-icon-chip">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           </div>
@@ -1172,6 +1534,9 @@
           </div>
         </div>
         <div class="chat-actions">
+          <div class="ai-toggle" title="Ask AI">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+          </div>
           <div class="chat-menu">
             <svg class="chat-menu-trigger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
             <div class="chat-dropdown">
@@ -1183,7 +1548,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
                 <span>History</span>
               </div>
-              <div class="chat-dropdown-item">
+              <div class="chat-dropdown-item expand-item">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></svg>
                 <span>Expand</span>
               </div>
@@ -1254,6 +1619,30 @@
         </div>
       </div>
 
+
+      <div class="ai-panel">
+        <div class="ai-privacy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span><strong>Private to you.</strong> Answers are only visible to you and are never posted to this conversation.</span>
+        </div>
+        <div class="ai-empty">
+          <div class="ai-empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></div>
+          <div class="ai-empty-title">Ask AI about this conversation</div>
+          <div class="ai-empty-text">Get summaries, catch up on what you missed, or pull out action items from this conversation.</div>
+          <div class="ai-chips">
+            <div class="ai-chip">Summarize today's activity</div>
+            <div class="ai-chip">What did I miss?</div>
+            <div class="ai-chip">List open action items</div>
+          </div>
+        </div>
+        <div class="bottom-bar">
+          <input class="message-input" type="text" placeholder="Ask about this conversation...">
+          <button class="send-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>
+          </button>
+        </div>
+      </div>
+
       <div class="bottom-bar">
         <input class="message-input" type="text" placeholder="Write your message...">
         <button class="send-btn" type="button">
@@ -1314,6 +1703,7 @@
       w.addEventListener('animationend', () => {
         w.classList.remove('closing');
         w.classList.add('closed');
+        if (mobileQuery.matches) closeMobileChat();
       }, { once: true });
     });
   });
@@ -1331,19 +1721,46 @@
         w.classList.remove('closing');
         w.classList.add('closed');
         if (row) row.classList.add('removed');
+        if (mobileQuery.matches) closeMobileChat();
       }, { once: true });
     });
   });
 
+  // Mobile: the channels list is the home screen and a tapped channel opens
+  // its chat full screen.
+  const mobileQuery = window.matchMedia('(max-width: 768px)');
+  const openMobileChat = (channelId) => {
+    document.querySelectorAll('.chat-window').forEach((w) => {
+      w.classList.toggle('mobile-active', w.dataset.channel === channelId);
+    });
+    document.body.classList.add('mobile-chat-open');
+  };
+  const closeMobileChat = () => {
+    document.body.classList.remove('mobile-chat-open');
+  };
+  // Leaving the breakpoint resets the mobile view state.
+  mobileQuery.addEventListener('change', (e) => {
+    if (!e.matches) closeMobileChat();
+  });
+  document.querySelectorAll('.mobile-back').forEach((btn) => {
+    btn.addEventListener('click', () => closeMobileChat());
+  });
+
   document.querySelectorAll('.channel-row').forEach((r) => {
     r.addEventListener('click', () => {
-      if (!r.classList.contains('closed')) return;
-      r.classList.remove('closed');
+      const isClosed = r.classList.contains('closed');
+      if (!isClosed && !mobileQuery.matches) return;
       const w = document.querySelector('.chat-window[data-channel="' + r.dataset.channel + '"]');
+      if (isClosed) {
+        r.classList.remove('closed');
+        if (w) {
+          w.classList.remove('closed');
+          w.classList.add('opening');
+          w.addEventListener('animationend', () => w.classList.remove('opening'), { once: true });
+        }
+      }
       if (w) {
-        w.classList.remove('closed');
-        w.classList.add('opening');
-        w.addEventListener('animationend', () => w.classList.remove('opening'), { once: true });
+        if (mobileQuery.matches) openMobileChat(r.dataset.channel);
         const v = w.querySelector('.chat-viewport');
         v.scrollTop = v.scrollHeight;
       }
@@ -1387,6 +1804,29 @@
     });
   });
   document.addEventListener('click', closeAllMenus);
+
+
+  // Ask AI flip view: the bot toggle swaps the channel chat for the
+  // private AI surface in the same window (UI only, no live responses).
+  document.querySelectorAll('.ai-toggle').forEach((toggle) => {
+    toggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const w = toggle.closest('.chat-window');
+      w.classList.toggle('ai-mode');
+      toggle.title = w.classList.contains('ai-mode') ? 'Back to chat' : 'Ask AI';
+      const thread = w.querySelector('.ai-thread');
+      if (thread) thread.scrollTop = thread.scrollHeight;
+    });
+  });
+
+  // Suggested prompts drop their text into the AI input.
+  document.querySelectorAll('.ai-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const input = chip.closest('.ai-panel').querySelector('.message-input');
+      input.value = chip.textContent.trim();
+      input.focus();
+    });
+  });
 </script>
 </body>
 </html>
